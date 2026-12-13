@@ -1,0 +1,12 @@
+# Bocado — contador de calorías
+
+Creada el 2026-12-13 (nació en carbon-lector y se movió aquí antes de publicarse). Español de Chile en todo el texto visible. Stack: HTML/CSS/JS vanilla con módulos ES, sin build ni dependencias.
+
+
+Pedido del usuario: una app de calorías "como Nutria" (app comercial que calcula calorías con una foto e IA). El usuario aclaró que **no puede usar IA salvo que sea gratis siempre**, así que no hay reconocimiento por foto. App propia (repositorio `Scott-Diaz-Urrea/bocado`, publicada en https://scott-diaz-urrea.github.io/bocado/) (vanilla + módulos ES, sin build ni dependencias, PWA, datos en `localStorage` clave `bocado_v1`, uso personal, sin cuentas). Probar: `.claude/launch.json` → `bocado` (puerto 8772); los módulos ES no cargan por `file://`.
+- **Datos, nunca escritos a mano:** `datos/construir.py` genera `js/alimentos.js` (124 alimentos, valores por 100 g) desde USDA FoodData Central SR Legacy (dominio público; el zip va como argumento). En el script solo se elige el `fdc_id`, el nombre en español y el grupo; las porciones salen del USDA y se traducen (`UNIDADES`), con `QUITAR`/`RENOMBRAR` para las que se traducen mal (nunca se tocan los gramos). Para agregar un alimento: sumar una tupla a `SELECCION` y volver a correr el script. Los platos chilenos (marraqueta, empanada, pastel de choclo) no están en el USDA: se ofrecen como "tipo X" cuando hay equivalente o se arman con Recetas.
+- **Productos envasados:** Open Food Facts (ODbL, gratis, sin clave). Búsqueda por nombre en `search.openfoodfacts.org/search` con `countries:"en:chile"` (el buscador antiguo `cgi/search.pl` daba 503 y queda de respaldo); código de barras en `/api/v2/product/<code>.json` (404 = no existe). Un producto usado se copia a `S.mis` para funcionar sin red.
+- **Código de barras:** `BarcodeDetector` (Chrome de Android); en Safari de iPhone no existe y se escribe el número. No probado con cámara real (el navegador de pruebas no tiene `BarcodeDetector`).
+- Meta: Mifflin-St Jeor × factor de actividad, −500/+300 kcal, piso 1.200 (M) / 1.500 (H); macros 25/45/30 %. Comidas: Desayuno, Almuerzo, Once, Cena, Colaciones. Cada registro guarda sus totales al anotarlo (editar un alimento propio no cambia el historial).
+- Pendiente posible: favoritos/recientes por comida, metas por día de la semana, exportar a CSV, recordatorios.
+- Al publicar cambios en archivos propios, subir `VERSION` en `sw.js`.

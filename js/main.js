@@ -3,6 +3,7 @@ import { ACTIVIDAD, METAS, objetivoDesde, macrosDe, paraGramos, sumar, imc, imcT
 import { ALIMENTOS } from './alimentos.js';
 import * as OFF from './off.js';
 import { abrirEscaner, cerrarEscaner } from './scan.js';
+import { ic, GRUPO_IC } from './icons.js';
 
 const app = document.getElementById('app');
 const BASE = new Map(ALIMENTOS.map(a => [a.id, a]));
@@ -49,13 +50,17 @@ function fechaLarga(f) {
 }
 
 function tabs(activa) {
-  const t = [['hoy', '🍽️', 'Hoy'], ['progreso', '📈', 'Progreso'], ['mis', '⭐', 'Mis alimentos'], ['ajustes', '⚙️', 'Ajustes']];
-  return '<nav class="tabs">' + t.map(([id, ic, n]) =>
-    `<a href="#/${id}" class="${id === activa ? 'on' : ''}"><span>${ic}</span>${n}</a>`).join('') + '</nav>';
+  const t = [['hoy', 'plato', 'Hoy'], ['progreso', 'grafico', 'Progreso'], ['mis', 'estrella', 'Mis alimentos'], ['ajustes', 'ajustes', 'Ajustes']];
+  return '<nav class="tabs"><div class="tabs-in">' + t.map(([id, i, n]) =>
+    `<a href="#/${id}" class="${id === activa ? 'on' : ''}" ${id === activa ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a>`).join('') + '</div></nav>';
 }
 
 function top(titulo, atras) {
-  return `<header class="top">${atras ? `<button class="back" data-act="atras" aria-label="Volver">‹</button>` : '<span class="logo">🥑</span>'}<h1>${h(titulo)}</h1></header>`;
+  return `<header class="top">${atras ? `<button class="back" data-act="atras" aria-label="Volver">${ic('atras')}</button>` : '<img class="logo" src="icons/icon-192.png" alt="" width="34" height="34">'}<h1>${h(titulo)}</h1></header>`;
+}
+
+function avatar(a) {
+  return `<span class="av" aria-hidden="true">${GRUPO_IC[a.gr] || '🍽️'}</span>`;
 }
 
 // ---------- router ----------
@@ -63,10 +68,12 @@ function route() {
   cerrarEscaner();
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const [r, a, b] = parts;
-  if (!S.perfil && r !== 'perfil') return go('#/perfil');
+  if (!S.perfil && r !== 'perfil' && r !== 'bienvenida') return go('#/bienvenida');
   window.scrollTo(0, 0);
   switch (r) {
+    case 'bienvenida': return vBienvenida();
     case 'perfil': return vPerfil();
+    case 'listo': return vListo();
     case 'agregar': return vAgregar(a || 'desayuno');
     case 'alimento': return vAlimento(a, b || 'desayuno');
     case 'editar': return vEditar(a);
@@ -82,48 +89,125 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-// ---------- Perfil (primera vez o editar) ----------
+// ---------- Bienvenida (primera visita) ----------
+function vBienvenida() {
+  if (S.perfil) return go('#/hoy');
+  app.innerHTML = `
+  <main class="welcome">
+    <div class="w-hero">
+      <img src="icons/icon-512.png" alt="" width="112" height="112">
+      <h1>Bocado</h1>
+      <p>Lleva la cuenta de lo que comes, sin complicarte.</p>
+    </div>
+    <ul class="w-feats">
+      <li>${ic('buscar')}<span><b>Busca lo que comiste</b>Alimentos de todos los días y productos chilenos con su marca.</span></li>
+      <li>${ic('barras')}<span><b>Escanea el código de barras</b>De yogures, galletas o bebidas, y listo.</span></li>
+      <li>${ic('olla')}<span><b>Tus recetas caseras</b>Porotos, cazuela o pastel de choclo: calcula cada porción.</span></li>
+      <li>${ic('candado')}<span><b>Gratis y privado</b>Sin cuentas ni publicidad. Tus datos quedan solo en tu teléfono.</span></li>
+    </ul>
+    <div class="w-cta">
+      <a class="btn primary big" href="#/perfil">Empezar</a>
+      <label class="link center">¿Ya la usabas? Restaurar un respaldo<input type="file" id="imp" accept="application/json,.json" hidden></label>
+    </div>
+  </main>`;
+  app.querySelector('#imp').onchange = e => restaurar(e.target.files[0]);
+}
+
+// ---------- Perfil (primera vez en pasos, o editar) ----------
 function vPerfil() {
-  const p = S.perfil || { sexo: 'm', edad: 30, peso: 70, altura: 165, actividad: 'lig', meta: 'mantener' };
+  const p = S.perfil || { sexo: '', edad: '', peso: '', altura: '', actividad: 'lig', meta: 'mantener' };
   const nuevo = !S.perfil;
-  app.innerHTML = top(nuevo ? 'Hola, esto es Bocado' : 'Mis datos', !nuevo) + `
-  <main class="pad">
-    ${nuevo ? `<p class="lead">Cuéntame un poco de ti para calcular cuántas calorías te convienen al día. Todo queda solo en este teléfono.</p>` : ''}
-    <form id="fperfil" class="card form">
+  const pasos = [
+    `<fieldset class="step" data-step="0"><legend>Sobre ti</legend>
       <label>Sexo
         <div class="seg"><input type="radio" name="sexo" value="m" id="sm" ${p.sexo === 'm' ? 'checked' : ''}><label for="sm">Mujer</label>
         <input type="radio" name="sexo" value="h" id="sh" ${p.sexo === 'h' ? 'checked' : ''}><label for="sh">Hombre</label></div></label>
       <div class="row3">
-        <label>Edad<input name="edad" inputmode="numeric" value="${p.edad}" required></label>
-        <label>Peso (kg)<input name="peso" inputmode="decimal" value="${fmt(p.peso, 1)}" required></label>
-        <label>Altura (cm)<input name="altura" inputmode="numeric" value="${p.altura}" required></label>
-      </div>
-      <label>¿Cuánto te mueves?</label>
-      <div class="opts">${ACTIVIDAD.map(a => `<label class="opt"><input type="radio" name="actividad" value="${a.id}" ${p.actividad === a.id ? 'checked' : ''}><span><b>${a.n}</b><small>${a.d}</small></span></label>`).join('')}</div>
-      <label>¿Qué quieres lograr?</label>
+        <label>Edad<input name="edad" inputmode="numeric" value="${h(p.edad)}" placeholder="años"></label>
+        <label>Peso<input name="peso" inputmode="decimal" value="${p.peso === '' ? '' : fmt(p.peso, 1)}" placeholder="kg"></label>
+        <label>Altura<input name="altura" inputmode="numeric" value="${h(p.altura)}" placeholder="cm"></label>
+      </div></fieldset>`,
+    `<fieldset class="step" data-step="1"><legend>¿Cuánto te mueves?</legend>
+      <div class="opts">${ACTIVIDAD.map(a => `<label class="opt"><input type="radio" name="actividad" value="${a.id}" ${p.actividad === a.id ? 'checked' : ''}><span><b>${a.n}</b><small>${a.d}</small></span></label>`).join('')}</div></fieldset>`,
+    `<fieldset class="step" data-step="2"><legend>¿Qué quieres lograr?</legend>
       <div class="opts">${METAS.map(m => `<label class="opt"><input type="radio" name="meta" value="${m.id}" ${p.meta === m.id ? 'checked' : ''}><span><b>${m.n}</b><small>${m.d}</small></span></label>`).join('')}</div>
-      <button class="btn primary big">${nuevo ? 'Calcular mi meta' : 'Guardar'}</button>
-      <p class="fine">El cálculo usa la ecuación de Mifflin-St Jeor y sirve para personas adultas. Si estás embarazada, amamantando, eres menor de edad o tienes una condición de salud, pide la meta a un nutricionista y escríbela en Ajustes.</p>
+      <p class="fine">El cálculo sirve para personas adultas. Si estás embarazada, amamantando, eres menor de edad o tienes una condición de salud, pide tu meta a un nutricionista y escríbela después en Ajustes.</p></fieldset>`,
+  ];
+  app.innerHTML = top(nuevo ? 'Tu meta diaria' : 'Mis datos', true) + `
+  <main class="pad narrow">
+    ${nuevo ? `<div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>` : ''}
+    <form id="fperfil" class="card form ${nuevo ? 'wizard' : ''}" novalidate>
+      ${pasos.join('')}
+      <div class="row2 nav-steps">
+        ${nuevo ? '<button type="button" class="btn" data-act="prev">Atrás</button><button type="button" class="btn primary" data-act="next">Siguiente</button>' : ''}
+        <button class="btn primary big" data-act="fin">${nuevo ? 'Calcular mi meta' : 'Guardar'}</button>
+      </div>
     </form>
   </main>`;
-  app.querySelector('#fperfil').onsubmit = e => {
+  const f = app.querySelector('#fperfil');
+  let paso = 0;
+  const leer = () => {
+    const fd = new FormData(f);
+    return { sexo: fd.get('sexo'), edad: numIn(fd.get('edad')), peso: numIn(fd.get('peso')), altura: numIn(fd.get('altura')), actividad: fd.get('actividad'), meta: fd.get('meta') };
+  };
+  const errorDatos = np => {
+    if (!np.sexo) return 'Elige mujer u hombre: cambia el cálculo.';
+    if (!np.edad || np.edad < 15 || np.edad > 100) return 'Revisa la edad (15 a 100 años).';
+    if (!np.peso || np.peso < 30 || np.peso > 300) return 'Revisa el peso en kilos.';
+    if (!np.altura || np.altura < 120 || np.altura > 230) return 'Revisa la altura en centímetros.';
+    return null;
+  };
+  const mostrar = () => {
+    if (!nuevo) return;
+    f.querySelectorAll('.step').forEach(s => { s.hidden = +s.dataset.step !== paso; });
+    app.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i <= paso));
+    f.querySelector('[data-act=prev]').style.visibility = paso ? 'visible' : 'hidden';
+    f.querySelector('[data-act=next]').hidden = paso === 2;
+    f.querySelector('[data-act=fin]').hidden = paso !== 2;
+  };
+  mostrar();
+  f.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'next') {
+      if (paso === 0) { const er = errorDatos(leer()); if (er) return toast(er); }
+      paso++; mostrar(); window.scrollTo(0, 0);
+    }
+    if (b.dataset.act === 'prev' && paso) { paso--; mostrar(); }
+  });
+  f.onsubmit = e => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const np = {
-      sexo: fd.get('sexo'), edad: numIn(fd.get('edad')), peso: numIn(fd.get('peso')),
-      altura: numIn(fd.get('altura')), actividad: fd.get('actividad'), meta: fd.get('meta'),
-    };
-    if (!np.edad || np.edad < 15 || np.edad > 100) return toast('Revisa la edad (15 a 100 años).');
-    if (!np.peso || np.peso < 30 || np.peso > 300) return toast('Revisa el peso en kilos.');
-    if (!np.altura || np.altura < 120 || np.altura > 230) return toast('Revisa la altura en centímetros.');
+    const np = leer();
+    const er = errorDatos(np);
+    if (er) { if (nuevo) { paso = 0; mostrar(); } return toast(er); }
     const pesoCambio = !S.perfil || S.perfil.peso !== np.peso;
     S.perfil = np;
     if (!S.objetivo || !S.objetivo.manual) S.objetivo = objetivoDesde(np);
     if (pesoCambio) registrarPeso(np.peso);
     guardar();
-    if (S.objetivo.bajoPiso) toast('Tu meta quedó en el mínimo recomendado para no comer de menos.');
-    go('#/hoy');
+    if (nuevo) return go('#/listo');
+    toast('Datos guardados'); go('#/ajustes');
   };
+}
+
+function vListo() {
+  const o = S.objetivo;
+  const pct = (g, kc) => Math.round(g * kc / o.kcal * 100);
+  app.innerHTML = `
+  <main class="welcome">
+    <div class="w-hero">
+      <div class="goal-badge">${ic('llama')}</div>
+      <p class="muted">Tu meta diaria</p>
+      <h1 class="goal-num">${fmt(o.kcal)} <small>kcal</small></h1>
+      ${o.bajoPiso ? '<p class="fine">La dejé en el mínimo recomendado para no comer de menos.</p>' : `<p class="fine">Gastas unas ${fmt(o.gasto)} kcal al día.</p>`}
+    </div>
+    <div class="card goal-macs">
+      <div><i class="dot pr"></i><b>${fmt(o.p)} g</b><span>Proteína · ${pct(o.p, 4)}%</span></div>
+      <div><i class="dot ca"></i><b>${fmt(o.c)} g</b><span>Carbohidratos · ${pct(o.c, 4)}%</span></div>
+      <div><i class="dot gr"></i><b>${fmt(o.g)} g</b><span>Grasa · ${pct(o.g, 9)}%</span></div>
+    </div>
+    <p class="fine center">Puedes cambiar estos números cuando quieras en Ajustes.</p>
+    <div class="w-cta"><a class="btn primary big" href="#/hoy">Anotar mi primera comida</a></div>
+  </main>`;
 }
 
 function registrarPeso(kg, f = hoyStr()) {
@@ -143,10 +227,16 @@ function anillo(consumido, meta) {
   </svg>`;
 }
 
-function barra(nombre, v, meta, cls) {
-  const pct = meta ? Math.min(100, v / meta * 100) : 0;
-  return `<div class="mac"><div class="mac-t"><span>${nombre}</span><b>${fmt(v)} / ${fmt(meta)} g</b></div>
-    <div class="mac-bar"><i class="${cls}" style="width:${pct}%"></i></div></div>`;
+function miniAnillo(nombre, v, meta, cls) {
+  const r = 22, L = 2 * Math.PI * r, frac = meta ? Math.min(v / meta, 1) : 0;
+  return `<div class="mini"><div class="mini-r"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${r}" class="mini-bg"/>
+    <circle cx="28" cy="28" r="${r}" class="mini-fg ${cls}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - frac)}" transform="rotate(-90 28 28)"/></svg>
+    <b>${fmt(v)}</b></div><span>${nombre}</span><small>de ${fmt(meta)} g</small></div>`;
+}
+
+function saludo() {
+  const hr = new Date().getHours();
+  return hr < 12 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
 }
 
 function vHoy() {
@@ -154,44 +244,49 @@ function vHoy() {
   const t = sumar(d.items);
   const resta = o.kcal - t.k;
   const vasos = Math.max(8, d.agua + 1);
-  app.innerHTML = top('Bocado') + `
-  <main class="pad">
-    <div class="datebar">
-      <button data-act="dia" data-d="-1" aria-label="Día anterior">‹</button>
-      <b>${h(fechaLarga(fecha))}</b>
-      <button data-act="dia" data-d="1" aria-label="Día siguiente" ${fecha >= hoyStr() ? 'disabled' : ''}>›</button>
+  const esHoy = fecha === hoyStr();
+  app.innerHTML = `
+  <header class="top hoy-top"><img class="logo" src="icons/icon-192.png" alt="" width="34" height="34">
+    <div class="ht"><small>${esHoy ? saludo() : 'Registro de'}</small><h1>${h(fechaLarga(fecha))}</h1></div>
+    <div class="daynav"><button data-act="dia" data-d="-1" aria-label="Día anterior">${ic('atras')}</button>
+    <button data-act="dia" data-d="1" aria-label="Día siguiente" ${esHoy ? 'disabled' : ''}>${ic('sig')}</button></div>
+  </header>
+  <main class="pad hoy">
+    <div class="col-a">
+      <section class="resumen ${resta < 0 ? 'over' : ''}">
+        <div class="ring-wrap">${anillo(t.k, o.kcal)}
+          <div class="ring-txt"><b>${fmt(Math.abs(resta))}</b><span>${resta >= 0 ? 'kcal disponibles' : 'kcal sobre la meta'}</span></div>
+        </div>
+        <div class="nums">
+          <div><span>Meta</span><b>${fmt(o.kcal)}</b></div>
+          <div><span>Comido</span><b>${fmt(t.k)}</b></div>
+        </div>
+      </section>
+      <section class="card macs">
+        ${miniAnillo('Proteína', t.p, o.p, 'pr')}
+        ${miniAnillo('Carbohidratos', t.c, o.c, 'ca')}
+        ${miniAnillo('Grasa', t.g, o.g, 'gr')}
+      </section>
+      <section class="card agua">
+        <div class="meal-h"><span class="badge water">${ic('gota')}</span><h2>Agua</h2><span class="kc">${fmt(d.agua * S.vasoMl / 1000, 2)} L</span></div>
+        <div class="vasos">${Array.from({ length: vasos }, (_, i) => `<button class="vaso ${i < d.agua ? 'lleno' : ''}" data-act="agua" data-n="${i + 1}" aria-label="Vaso ${i + 1}${i < d.agua ? ', tomado' : ''}"></button>`).join('')}</div>
+        <p class="fine">Toca un vaso para marcarlo · ${S.vasoMl} ml cada uno</p>
+      </section>
     </div>
-    <section class="card resumen">
-      <div class="ring-wrap">${anillo(t.k, o.kcal)}
-        <div class="ring-txt"><b>${fmt(Math.abs(resta))}</b><span>${resta >= 0 ? 'kcal disponibles' : 'kcal sobre tu meta'}</span></div>
-      </div>
-      <div class="nums">
-        <div><span>Meta</span><b>${fmt(o.kcal)}</b></div>
-        <div><span>Comido</span><b>${fmt(t.k)}</b></div>
-      </div>
-      <div class="macs">
-        ${barra('Proteína', t.p, o.p, 'pr')}
-        ${barra('Carbohidratos', t.c, o.c, 'ca')}
-        ${barra('Grasa', t.g, o.g, 'gr')}
-      </div>
-    </section>
+    <div class="col-b">
     ${COMIDAS.map(cm => {
       const it = d.items.filter(i => i.comida === cm.id);
       const kc = sumar(it).k;
       const ayer = (S.dias[addDays(fecha, -1)]?.items || []).filter(i => i.comida === cm.id);
       return `<section class="card meal">
-        <div class="meal-h"><span class="mic">${cm.ic}</span><h2>${cm.n}</h2><span class="kc">${it.length ? fmt(kc) + ' kcal' : ''}</span>
-          <a class="add" href="#/agregar/${cm.id}" aria-label="Agregar a ${cm.n}">+</a></div>
+        <div class="meal-h"><span class="badge">${cm.ic}</span><h2>${cm.n}</h2>${it.length ? `<span class="kc">${fmt(kc)} kcal</span>` : `<a class="addrow" href="#/agregar/${cm.id}" aria-label="Agregar a ${cm.n}">${ic('mas')} Agregar</a>`}</div>
         ${it.length ? '<ul class="items">' + it.map(i => `<li><a href="#/editar/${i.id}"><span class="in">${h(i.n)}<small>${h(i.cant)}</small></span><b>${fmt(i.k)}</b></a></li>`).join('') + '</ul>'
-          : (ayer.length ? `<button class="link" data-act="repetir" data-c="${cm.id}">↻ Repetir lo de ayer (${fmt(sumar(ayer).k)} kcal)</button>` : '')}
+          + `<div class="meal-f"><a class="addrow" href="#/agregar/${cm.id}">${ic('mas')} Agregar más</a></div>` : ''}
+        ${!it.length && ayer.length ? `<div class="meal-f"><button class="link sm" data-act="repetir" data-c="${cm.id}">Repetir lo de ayer · ${fmt(sumar(ayer).k)} kcal</button></div>` : ''}
       </section>`;
     }).join('')}
-    <section class="card agua">
-      <div class="meal-h"><span class="mic">💧</span><h2>Agua</h2><span class="kc">${fmt(d.agua * S.vasoMl / 1000, 2)} L</span></div>
-      <div class="vasos">${Array.from({ length: vasos }, (_, i) => `<button class="vaso ${i < d.agua ? 'lleno' : ''}" data-act="agua" data-n="${i + 1}" aria-label="Vaso ${i + 1}"></button>`).join('')}</div>
-      <p class="fine">Toca un vaso para marcarlo (${S.vasoMl} ml cada uno).</p>
-    </section>
     ${avisos()}
+    </div>
   </main>` + tabs('hoy');
 }
 
@@ -210,7 +305,7 @@ function avisos() {
 
 // ---------- Agregar (buscar) ----------
 function itemLista(a, c, extra = '') {
-  return `<li><a href="#/alimento/${encodeURIComponent(a.id)}/${c}"><span class="in">${h(a.n)}<small>${fmt(a.k)} kcal por 100 g${extra}</small></span><span class="chev">›</span></a></li>`;
+  return `<li><a href="#/alimento/${encodeURIComponent(a.id)}/${c}">${avatar(a)}<span class="in">${h(a.n)}<small>${fmt(a.k)} kcal por 100 g${extra}</small></span><span class="chev">${ic('sig')}</span></a></li>`;
 }
 
 function buscarLocal(texto) {
@@ -227,12 +322,12 @@ function vAgregar(c) {
   const fav = S.favoritos.map(alimento).filter(Boolean);
   app.innerHTML = top(titulo, true) + `
   <main class="pad">
-    <div class="search"><input id="q" type="search" placeholder="Buscar: pan, palta, arroz…" value="${h(busqueda.texto)}" autocomplete="off" enterkeyhint="search"></div>
+    <div class="search">${ic('buscar')}<input id="q" type="search" placeholder="Buscar: pan, palta, arroz…" value="${h(busqueda.texto)}" autocomplete="off" enterkeyhint="search" aria-label="Buscar alimento"></div>
     ${enReceta ? '' : `<div class="quick">
-      <a class="qbtn" href="#/escanear/${c}"><span>▥</span>Código de barras</a>
-      <a class="qbtn" href="#/rapido/${c}"><span>⚡</span>Solo calorías</a>
-      <a class="qbtn" href="#/nuevo/${c}"><span>✎</span>Crear alimento</a>
-      <a class="qbtn" href="#/receta/${c}"><span>🥣</span>Receta</a>
+      <a class="qbtn" href="#/escanear/${c}">${ic('barras')}<span>Código de barras</span></a>
+      <a class="qbtn" href="#/rapido/${c}">${ic('rayo')}<span>Solo calorías</span></a>
+      <a class="qbtn" href="#/nuevo/${c}">${ic('lapiz')}<span>Crear alimento</span></a>
+      <a class="qbtn" href="#/receta/${c}">${ic('olla')}<span>Receta</span></a>
     </div>`}
     <div id="res"></div>
   </main>`;
@@ -243,7 +338,7 @@ function vAgregar(c) {
     if (!t) {
       res.innerHTML = (fav.length ? `<h3 class="sub">Favoritos</h3><ul class="list card">${fav.map(a => itemLista(a, c)).join('')}</ul>` : '') +
         (rec.length ? `<h3 class="sub">Recientes</h3><ul class="list card">${rec.map(a => itemLista(a, c)).join('')}</ul>` : '') +
-        `<h3 class="sub">Explorar la base</h3><div class="grupos">${[...new Set(ALIMENTOS.map(a => a.gr))].map(g => `<button class="chip" data-act="grupo" data-g="${h(g)}">${h(g)}</button>`).join('')}</div>`;
+        `<h3 class="sub">Explorar por grupo</h3><div class="grupos">${[...new Set(ALIMENTOS.map(a => a.gr))].map(g => `<button class="gcard" data-act="grupo" data-g="${h(g)}"><span>${GRUPO_IC[g] || ''}</span>${h(g)}</button>`).join('')}</div>`;
       return;
     }
     const loc = buscarLocal(t);
@@ -285,13 +380,41 @@ function mostrarGrupo(g, c, res) {
 }
 
 // ---------- Detalle de alimento / cantidad ----------
-function formCantidad(a, gramos, porSel) {
+function formCantidad(a, valor, porSel) {
   const por = porcionesDe(a);
-  return `<label>Cantidad
-    <div class="cant"><input id="cant" inputmode="decimal" value="${fmt(gramos, 1)}">
-    <select id="uni"><option value="g">gramos${a.gr === 'Bebidas' ? ' (≈ ml)' : ''}</option>
-      ${por.map((p, i) => `<option value="${i}" ${porSel === i ? 'selected' : ''}>${h(p[0])} (${fmt(p[1], 1)} g)</option>`).join('')}
-    </select></div></label>`;
+  const sel = porSel == null ? 'g' : String(porSel);
+  const chip = (v, txt, sub) => `<button type="button" class="pchip ${sel === v ? 'on' : ''}" data-act="uni" data-v="${v}">${h(txt)}${sub ? `<small>${sub}</small>` : ''}</button>`;
+  return `<div class="cantidad">
+    <span class="lbl">Cantidad</span>
+    <div class="pchips">${chip('g', 'Gramos', a.gr === 'Bebidas' ? '≈ ml' : '')}${por.map((p, i) => chip(String(i), p[0], fmt(p[1], 1) + ' g')).join('')}</div>
+    <div class="stepper"><button type="button" data-act="menos" aria-label="Menos">${ic('menos')}</button>
+      <div class="sv"><input id="cant" inputmode="decimal" value="${fmt(valor, 2)}" aria-label="Cantidad"><span id="uniTxt"></span></div>
+      <button type="button" data-act="mas" aria-label="Más">${ic('mas')}</button></div>
+    <input type="hidden" id="uni" value="${sel}">
+  </div>`;
+}
+
+// Conecta chips de porción y botones −/+ ; llama a recalc() en cada cambio.
+function wireCantidad(a, recalc) {
+  const cant = app.querySelector('#cant'), uni = app.querySelector('#uni'), txt = app.querySelector('#uniTxt');
+  const por = porcionesDe(a);
+  const etiqueta = () => { txt.textContent = uni.value === 'g' ? 'g' : (por[+uni.value]?.[0] || '').replace(/^1\s+/, ''); };
+  etiqueta();
+  cant.oninput = recalc;
+  app.querySelector('.cantidad').onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act, v = numIn(cant.value) || 0, g = uni.value === 'g';
+    if (act === 'uni') {
+      uni.value = b.dataset.v;
+      app.querySelectorAll('.pchip').forEach(x => x.classList.toggle('on', x === b));
+      cant.value = uni.value === 'g' ? '100' : '1';
+      etiqueta();
+    }
+    const paso = g ? (v >= 100 ? 25 : 10) : 0.5;
+    if (act === 'mas') cant.value = fmt(Math.round((v + paso) * 100) / 100, 2);
+    if (act === 'menos') cant.value = fmt(Math.max(paso, Math.round((v - paso) * 100) / 100), 2);
+    recalc();
+  };
 }
 
 function leerCantidad(a) {
@@ -306,8 +429,12 @@ function leerCantidad(a) {
 function tablaNutri(a, gramos) {
   const v = paraGramos(a, gramos);
   const fila = (n, x, u = 'g', d = 1) => x == null ? '' : `<tr><td>${n}</td><td>${fmt(x, d)} ${u}</td></tr>`;
-  return `<div class="big-k"><b>${fmt(v.k)}</b> kcal</div>
-    <table class="nutri">${fila('Proteína', v.p)}${fila('Carbohidratos', v.c)}${fila('· de los cuales azúcares', v.a)}${fila('Grasa', v.g)}${fila('Fibra', v.f)}${fila('Sodio', v.na, 'mg', 0)}</table>`;
+  const kp = (v.p || 0) * 4, kc = (v.c || 0) * 4, kg = (v.g || 0) * 9, tot = kp + kc + kg;
+  const pc = x => tot ? (x / tot * 100) : 0;
+  return `<div class="big-k"><b>${fmt(v.k)}</b><span>kcal</span></div>
+    ${tot ? `<div class="split" aria-label="De dónde vienen las calorías"><i class="pr" style="width:${pc(kp)}%"></i><i class="ca" style="width:${pc(kc)}%"></i><i class="gr" style="width:${pc(kg)}%"></i></div>
+    <div class="split-l"><span><i class="dot pr"></i>Proteína ${fmt(pc(kp))}%</span><span><i class="dot ca"></i>Carbos ${fmt(pc(kc))}%</span><span><i class="dot gr"></i>Grasa ${fmt(pc(kg))}%</span></div>` : ''}
+    <table class="nutri">${fila('Proteína', v.p)}${fila('Carbohidratos', v.c)}${fila('· azúcares', v.a)}${fila('Grasa', v.g)}${fila('Fibra', v.f)}${fila('Sodio', v.na, 'mg', 0)}</table>`;
 }
 
 function vAlimento(id, c) {
@@ -318,26 +445,22 @@ function vAlimento(id, c) {
   const por = porcionesDe(a);
   const ini = por.length ? por[0][1] : 100;
   const fav = S.favoritos.includes(a.id);
-  app.innerHTML = top(a.n, true) + `
-  <main class="pad">
+  const cIni = enReceta ? null : (COMIDAS.some(x => x.id === c) ? c : 'desayuno');
+  app.innerHTML = top('Agregar', true) + `
+  <main class="pad narrow det">
+    <section class="det-h">${avatar(a)}<div><h2>${h(a.n)}</h2><small>${fmt(a.k)} kcal por 100 g</small></div>
+      <button class="fav ${fav ? 'on' : ''}" data-act="fav" aria-label="${fav ? 'Quitar de favoritos' : 'Agregar a favoritos'}" aria-pressed="${fav}">${ic('estrella')}</button></section>
     <section class="card form">
       ${formCantidad(a, por.length ? 1 : 100, por.length ? 0 : null)}
-      ${enReceta ? '' : `<label>Comida<select id="com">${COMIDAS.map(x => `<option value="${x.id}" ${x.id === c ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>`}
-      <div id="nut">${tablaNutri(a, ini)}</div>
-      <button class="btn primary big" data-act="agregar">${enReceta ? 'Agregar a la receta' : 'Agregar'}</button>
-      <div class="row2">
-        <button class="btn" data-act="fav">${fav ? '★ En favoritos' : '☆ Favorito'}</button>
-        <button class="btn" data-act="porcion">+ Mi porción</button>
-      </div>
+      <button type="button" class="link sm" data-act="porcion">${ic('mas')} Agregar una porción mía</button>
     </section>
+    ${enReceta ? '' : `<section class="card"><span class="lbl">¿En qué comida?</span><div class="cchips">${COMIDAS.map(x => `<button type="button" class="pchip ${x.id === cIni ? 'on' : ''}" data-act="com" data-v="${x.id}">${x.ic} ${x.n}</button>`).join('')}</div><input type="hidden" id="com" value="${cIni}"></section>`}
+    <section class="card" id="nut">${tablaNutri(a, ini)}</section>
     <p class="fine src">Fuente: ${h(a.src || 'Ingresado por ti')}${a.code ? ' · datos de la comunidad, revisa contra la etiqueta' : ''}</p>
+    <div class="sticky-cta"><button class="btn primary big" data-act="agregar">${ic('check')} ${enReceta ? 'Agregar a la receta' : 'Agregar'}</button></div>
   </main>`;
   const recalc = () => { const r = leerCantidad(a); if (r) app.querySelector('#nut').innerHTML = tablaNutri(a, r.gramos); };
-  app.querySelector('#cant').oninput = recalc;
-  app.querySelector('#uni').onchange = () => {
-    app.querySelector('#cant').value = app.querySelector('#uni').value === 'g' ? '100' : '1';
-    recalc();
-  };
+  wireCantidad(a, recalc);
   app.querySelector('main').onclick = e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
@@ -346,6 +469,7 @@ function vAlimento(id, c) {
       persistirAlimento(a); guardar(); vAlimento(id, c);
     }
     if (act === 'porcion') nuevaPorcion(a, () => vAlimento(id, c));
+    if (act === 'com') { app.querySelector('#com').value = b.dataset.v; app.querySelectorAll('.cchips .pchip').forEach(x => x.classList.toggle('on', x === b)); }
     if (act === 'agregar') {
       const r = leerCantidad(a);
       if (!r) return toast('Escribe una cantidad mayor que cero.');
@@ -410,16 +534,16 @@ function vEditar(itemId) {
     <label>Comida<select id="com">${COMIDAS.map(x => `<option value="${x.id}" ${x.id === it.comida ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
     <div id="nut">${a ? tablaNutri(a, it.gramos) : ''}</div>
     <button class="btn primary big" data-act="ok">Guardar cambios</button>
-    <button class="btn danger" data-act="del">Quitar de ${h(fechaLarga(f).toLowerCase())}</button>
+    <button class="btn danger" data-act="del">${ic('basura')} Quitar de ${h(fechaLarga(f).toLowerCase())}</button>
   </section></main>`;
-  if (a) app.querySelector('#cant').oninput = () => { const q = leerCantidad(a); if (q) app.querySelector('#nut').innerHTML = tablaNutri(a, q.gramos); };
-  if (a) app.querySelector('#uni').onchange = () => { app.querySelector('#cant').value = app.querySelector('#uni').value === 'g' ? '100' : '1'; };
+  if (a) wireCantidad(a, () => { const q = leerCantidad(a); if (q) app.querySelector('#nut').innerHTML = tablaNutri(a, q.gramos); });
   app.querySelector('main').onclick = e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'del') {
       S.dias[f].items = S.dias[f].items.filter(i => i.id !== itemId);
       guardar(); toast('Quitado'); return go('#/hoy');
     }
+    if (b.dataset.act !== 'ok') return;
     it.comida = app.querySelector('#com').value;
     if (a) {
       const q = leerCantidad(a); if (!q) return toast('Escribe una cantidad mayor que cero.');
@@ -583,10 +707,10 @@ function vMis() {
   const grupos = [['Mis recetas', 'Recetas'], ['Mis alimentos', 'Creados por ti'], ['Productos envasados', 'Productos envasados usados']];
   app.innerHTML = top('Mis alimentos') + `
   <main class="pad">
-    <div class="quick"><a class="qbtn" href="#/nuevo/"><span>✎</span>Crear alimento</a><a class="qbtn" href="#/receta/almuerzo"><span>🥣</span>Nueva receta</a></div>
+    <div class="quick two"><a class="qbtn" href="#/nuevo/">${ic('lapiz')}<span>Crear alimento</span></a><a class="qbtn" href="#/receta/almuerzo">${ic('olla')}<span>Nueva receta</span></a></div>
     ${S.mis.length ? grupos.map(([g, t]) => {
       const l = S.mis.filter(a => a.gr === g);
-      return l.length ? `<h3 class="sub">${t}</h3><ul class="list card">${l.map(a => `<li><a href="#/nuevo/editar/${encodeURIComponent(a.id)}"><span class="in">${S.favoritos.includes(a.id) ? '★ ' : ''}${h(a.n)}<small>${fmt(a.k)} kcal por 100 g${a.por?.[0] ? ' · ' + h(a.por[0][0]) + ' = ' + fmt(paraGramos(a, a.por[0][1]).k) + ' kcal' : ''}</small></span><span class="chev">›</span></a></li>`).join('')}</ul>` : '';
+      return l.length ? `<h3 class="sub">${t}</h3><ul class="list card">${l.map(a => `<li><a href="#/nuevo/editar/${encodeURIComponent(a.id)}">${avatar(a)}<span class="in">${S.favoritos.includes(a.id) ? '★ ' : ''}${h(a.n)}<small>${fmt(a.k)} kcal por 100 g${a.por?.[0] ? ' · ' + h(a.por[0][0]) + ' = ' + fmt(paraGramos(a, a.por[0][1]).k) + ' kcal' : ''}</small></span><span class="chev">${ic('sig')}</span></a></li>`).join('')}</ul>` : '';
     }).join('') : '<p class="empty">Aquí aparecerán los alimentos que crees, tus recetas y los productos que escanees.</p>'}
   </main>` + tabs('mis');
 }
@@ -669,7 +793,7 @@ function vAjustes() {
       </form>
     </section>
     <section class="card list-btns">
-      <a class="row-link" href="#/perfil">Mis datos (edad, peso, actividad) <span class="chev">›</span></a>
+      <a class="row-link" href="#/perfil">Mis datos (edad, peso, actividad) <span class="chev">${ic('sig')}</span></a>
       <label class="row-link">Tamaño del vaso de agua <select id="vaso">${[200, 250, 300, 350, 500].map(n => `<option ${n === S.vasoMl ? 'selected' : ''} value="${n}">${n} ml</option>`).join('')}</select></label>
     </section>
     <section class="card">

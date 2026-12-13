@@ -1,8 +1,8 @@
 // Archivos propios: red primero con copia de respaldo (las actualizaciones llegan solas y sin red
 // se usa lo último guardado). Las llamadas a Open Food Facts nunca se guardan.
-const VERSION = 'bocado-v1';
+const VERSION = 'bocado-v2';
 const CORE = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'js/main.js', 'js/store.js', 'js/calc.js',
-  'js/alimentos.js', 'js/off.js', 'js/scan.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+  'js/alimentos.js', 'js/off.js', 'js/scan.js', 'js/icons.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
